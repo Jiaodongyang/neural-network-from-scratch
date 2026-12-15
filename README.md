@@ -2,7 +2,7 @@
 
 > 不用 PyTorch / TensorFlow，只用 NumPy 从零写出一个 `784 → 128 (ReLU) → 10 (Softmax)` 的全连接网络：
 > He 初始化、前向传播、反向传播、交叉熵损失、小批量梯度下降，全部自己实现。
-> 训练 20 个 epoch，测试集准确率 **97.69%**，核心网络 `nn.py` 只有 100 行。git add README.md（把学习率调到 0.5 可达 98.23%）
+> 训练 20 个 epoch，测试集准确率 **97.69%**（把学习率调到 0.5 可达 98.23%），核心网络 `nn.py` 只有 100 行。
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![NumPy only](https://img.shields.io/badge/NumPy-only-013243)
@@ -19,9 +19,10 @@
 - **数值梯度校验**：`check_gradient.py` 用有限差分核对解析梯度，验证反向传播没写错
 - **单元测试**：ReLU、Softmax、交叉熵、参数初始化、前向传播、反向传播维度都有测试
 - **完全可复现**：数据划分、参数初始化、每轮打乱共用 `seed=42`
-- **全流程脚本**：下载预处理 → 训练 → 保存/加载 → 推理 → 可视化，一条命令一步
+- **全流程脚本**：下载预处理 → 训练 → 保存/加载 → 可视化，一条命令一步
 
 ## 结果
+
 | 指标 | 数值 |
 |---|---|
 | 测试集准确率 | **97.69%** |
@@ -34,6 +35,7 @@
 
 ## 对照实验
 固定 `seed=42`，每次只改一个参数，其余与默认配置（20 epoch、batch 64、lr 0.1）相同：
+
 | 配置 | 测试准确率 | 现象 |
 |---|---|---|
 | **默认（基线）** | **97.69%** | — |
@@ -110,10 +112,7 @@ python test_ch6.py
 python check_ch7.py
 python check_gradient.py
 
-# 4. 加载训练好的模型，随机抽 9 张测试图片看预测（不会重新训练）
-python play.py
-
-# 5. 读取保存的历史，画训练曲线和预测图
+# 4. 读取保存的历史，画训练曲线和预测图
 python visualize.py
 ```
 
@@ -127,32 +126,30 @@ python train.py --epochs 5 --batch-size 64 --lr 0.1 --seed 42
 python train.py --epochs 1 --limit-train 512 --limit-test 128 \
     --model smoke_model.npz --history smoke_history.npz
 
-# 无窗口运行推理 / 把图写到别的目录
-python play.py --non-interactive
+# 把图写到别的目录且不打开窗口
 python visualize.py --output-dir output --no-show
 ```
 
-`play.py` 和 `visualize.py` 不会重新训练，默认从脚本所在目录读取 `data/mnist.npz`、`model.npz` 和 `training_history.npz`，所以从任何工作目录启动都可以。
+`visualize.py` 不会重新训练，默认从脚本所在目录读取 `data/mnist.npz`、`model.npz` 和 `training_history.npz`，所以从任何工作目录启动都可以。
 
 ## 文件说明
 
-| 文件 | 作用 |
-|---|---|
-| `nn.py` | 参数初始化、激活函数、交叉熵、前向与反向传播（核心，100 行） |
-| `preprocess.py` | MNIST 下载、归一化、one-hot、固定种子切分和缓存 |
-| `train.py` | 从缓存训练、逐轮评估、原子保存模型与训练记录 |
-| `play.py` | 加载模型，从测试集随机抽 9 张图做交互识别 |
-| `visualize.py` | 加载历史和模型，生成训练曲线与预测图 |
-| `test_ch5.py` | ReLU、Softmax、交叉熵单元测试 |
-| `test_ch6.py` | 参数初始化与前向传播单元测试 |
-| `check_ch7.py` | 反向传播张量维度检查 |
-| `check_gradient.py` | 用数值梯度核对解析梯度 |
-| `get_data.py` | 单独下载并检查原始 MNIST 的辅助脚本 |
-| `data/mnist.npz` | 预处理后的训练集与测试集缓存（不入库，运行 `preprocess.py` 生成） |
-| `model.npz` | 训练得到的 `W1 / b1 / W2 / b2` |
-| `training_history.npz` | 每轮训练损失、测试损失、测试准确率 |
-| `learning-notes.md` | 学习笔记：推导过程、疑问与理解 |
-| `实验日志.md` | 开发过程与实验结果记录 |
+| 文件                   | 作用                                                              |
+|------------------------|-------------------------------------------------------------------|
+| `nn.py`                | 参数初始化、激活函数、交叉熵、前向与反向传播（核心，100 行）      |
+| `preprocess.py`        | MNIST 下载、归一化、one-hot、固定种子切分和缓存                   |
+| `train.py`             | 从缓存训练、逐轮评估、原子保存模型与训练记录                      |
+| `visualize.py`         | 加载历史和模型，生成训练曲线与预测图                              |
+| `test_ch5.py`          | ReLU、Softmax、交叉熵单元测试                                     |
+| `test_ch6.py`          | 参数初始化与前向传播单元测试                                      |
+| `check_ch7.py`         | 反向传播张量维度检查                                              |
+| `check_gradient.py`    | 用数值梯度核对解析梯度                                            |
+| `get_data.py`          | 单独下载并检查原始 MNIST 的辅助脚本                               |
+| `data/mnist.npz`       | 预处理后的训练集与测试集缓存（不入库，运行 `preprocess.py` 生成） |
+| `model.npz`            | 训练得到的 `W1 / b1 / W2 / b2`                                    |
+| `training_history.npz` | 每轮训练损失、测试损失、测试准确率                                |
+| `learning-notes.md`    | 学习笔记：推导过程、疑问与理解                                    |
+| `实验日志.md`          | 开发过程与实验结果记录                                            |
 
 ## 关于依赖
 
