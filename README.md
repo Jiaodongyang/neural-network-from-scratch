@@ -1,35 +1,157 @@
-# 神经网络从零实现（MNIST 手写数字识别）
+# 神经网络从零实现（纯 NumPy · MNIST）
 
-本项目不依赖 PyTorch 或 TensorFlow，只用 NumPy 实现
-`784 → 128 (ReLU) → 10 (Softmax)` 两层全连接网络，并完成 MNIST
-数据预处理、训练、评估、模型保存、加载推理和结果可视化。
+> 不用 PyTorch / TensorFlow，只用 NumPy 从零写出一个 `784 → 128 (ReLU) → 10 (Softmax)` 的全连接网络：
+> He 初始化、前向传播、反向传播、交叉熵损失、小批量梯度下降，全部自己实现。
+> 训练 20 个 epoch，测试集准确率 **97.69%**，核心网络 `nn.py` 只有 100 行。
 
-当前模型使用 `data/mnist.npz` 中固定的 60000/10000 划分重新训练，
-训练参数为 `seed=42`、`epochs=20`、`batch_size=64`、`lr=0.1`。
-最终训练损失为 **0.0207**，测试损失为 **0.0707**，测试准确率为
-**97.69%**。实验日志中的 `97.55%` 是旧随机划分下的历史结果，不与当前
-固定划分结果混用。
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![NumPy only](https://img.shields.io/badge/NumPy-only-013243)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-## 环境
+![训练曲线](training_curves.png)
 
-- Python 3.10 或更高版本，64 位
-- NumPy、scikit-learn、pandas、Matplotlib、pytest
+![预测结果](predictions.png)
 
-安装依赖：
+## 这个项目有什么
+
+- **纯 NumPy 手写**：不依赖任何自动微分框架，`forward` / `backward` 的每一步都是自己写的矩阵运算
+- **配套推导笔记**：`learning-notes.md` 记录了每一步梯度是怎么推出来的，以及踩过的坑
+- **数值梯度校验**：`check_gradient.py` 用有限差分核对解析梯度，验证反向传播没写错
+- **单元测试**：ReLU、Softmax、交叉熵、参数初始化、前向传播、反向传播维度都有测试
+- **完全可复现**：数据划分、参数初始化、每轮打乱共用 `seed=42`
+- **全流程脚本**：下载预处理 → 训练 → 保存/加载 → 推理 → 可视化，一条命令一步
+
+## 结果
+
+| 指标 | 数值 |
+|---|---|
+| 测试集准确率 | **97.69%** |
+| 最终训练损失 | 0.0207 |
+| 最终测试损失 | 0.0707 |
+| 网络结构 | 784 → 128 (ReLU) → 10 (Softmax) |
+| 参数量 | 101,770 |
+| 训练配置 | epochs=20, batch_size=64, lr=0.1, 小批量 SGD, seed=42 |
+| 数据划分 | 60000 训练 / 10000 测试（固定 seed=42） |
+
+## 它是怎么工作的
+
+**前向传播**
+
+```text
+输入 X            (batch, 784)
+  ↓  W1 (784×128) + b1
+Z1 = X·W1 + b1    (batch, 128)
+  ↓  ReLU
+A1 = relu(Z1)     (batch, 128)
+  ↓  W2 (128×10) + b2
+Z2 = A1·W2 + b2   (batch, 10)
+  ↓  Softmax
+A2 = softmax(Z2)  (batch, 10)   → 10 个数字各自的概率
+```
+
+**反向传播**
+
+```text
+dZ2 = A2 − Y                  输出层误差
+dW2 = A1ᵀ·dZ2 / m
+db2 = mean(dZ2, axis=0)
+dA1 = dZ2·W2ᵀ
+dZ1 = dA1 ⊙ relu'(Z1)
+dW1 = Xᵀ·dZ1 / m
+db1 = mean(dZ1, axis=0)
+```
+
+**参数更新**（普通小批量 SGD）
+
+```text
+W ← W − lr · dW
+b ← b − lr · db
+```
+
+**初始化**：He 初始化 `W ~ N(0, 2/n)`，偏置初始化为 0。
+
+更细的推导过程、每个公式为什么长这样，见 [`learning-notes.md`](learning-notes.md)；开发过程中的实验记录见 [`实验日志.md`](实验日志.md)。
+
+## 快速开始
+
+环境要求：Python 3.10 或更高版本（64 位）
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-先确认当前终端中的 Python 可直接运行：
-
 ```bash
-python --version
-python -c "import numpy, sklearn, matplotlib; print('dependencies ok')"
+# 1. 下载 MNIST，归一化、one-hot、按固定种子切分，缓存到 data/mnist.npz
+python preprocess.py
+
+# 2. 训练 20 轮，保存 model.npz 与 training_history.npz
+python train.py
+
+# 3. 单元测试与梯度检查
+python test_ch5.py
+python test_ch6.py
+python check_ch7.py
+python check_gradient.py
+
+# 4. 加载训练好的模型，随机抽 9 张测试图片看预测（不会重新训练）
+python play.py
+
+# 5. 读取保存的历史，画训练曲线和预测图
+python visualize.py
 ```
 
-如果仓库内 `.venv` 提示基解释器不存在，应删除并基于当前可用的 Python
-重新创建虚拟环境：
+常用参数：
+
+```bash
+# 自定义超参数
+python train.py --epochs 5 --batch-size 64 --lr 0.1 --seed 42
+
+# 用小数据快速走通整条链路
+python train.py --epochs 1 --limit-train 512 --limit-test 128 \
+    --model smoke_model.npz --history smoke_history.npz
+
+# 无窗口运行推理 / 把图写到别的目录
+python play.py --non-interactive
+python visualize.py --output-dir output --no-show
+```
+
+`play.py` 和 `visualize.py` 不会重新训练，默认从脚本所在目录读取 `data/mnist.npz`、`model.npz` 和 `training_history.npz`，所以从任何工作目录启动都可以。
+
+## 文件说明
+
+| 文件 | 作用 |
+|---|---|
+| `nn.py` | 参数初始化、激活函数、交叉熵、前向与反向传播（核心，100 行） |
+| `preprocess.py` | MNIST 下载、归一化、one-hot、固定种子切分和缓存 |
+| `train.py` | 从缓存训练、逐轮评估、原子保存模型与训练记录 |
+| `play.py` | 加载模型，从测试集随机抽 9 张图做交互识别 |
+| `visualize.py` | 加载历史和模型，生成训练曲线与预测图 |
+| `test_ch5.py` | ReLU、Softmax、交叉熵单元测试 |
+| `test_ch6.py` | 参数初始化与前向传播单元测试 |
+| `check_ch7.py` | 反向传播张量维度检查 |
+| `check_gradient.py` | 用数值梯度核对解析梯度 |
+| `get_data.py` | 单独下载并检查原始 MNIST 的辅助脚本 |
+| `data/mnist.npz` | 预处理后的训练集与测试集缓存（不入库，运行 `preprocess.py` 生成） |
+| `model.npz` | 训练得到的 `W1 / b1 / W2 / b2` |
+| `training_history.npz` | 每轮训练损失、测试损失、测试准确率 |
+| `learning-notes.md` | 学习笔记：推导过程、疑问与理解 |
+| `实验日志.md` | 开发过程与实验结果记录 |
+
+## 关于依赖
+
+| 依赖 | 用途 |
+|---|---|
+| `numpy` | **唯一的计算依赖**，网络实现只用到它 |
+| `scikit-learn` | 只在 `preprocess.py` 里用 `fetch_openml` 下载 MNIST，不参与网络实现 |
+| `pandas` | `fetch_openml` 的内部依赖，不直接使用 |
+| `matplotlib` | 只用于 `visualize.py` 画图 |
+| `pytest` | 跑单元测试 |
+
+训练、推理和可视化读取 `data/mnist.npz` 时不再需要 scikit-learn / pandas。
+
+## Windows 提示
+
+如果仓库里的 `.venv` 提示「基解释器不存在」，删掉重建即可：
 
 ```powershell
 Remove-Item -Recurse -Force .venv
@@ -37,73 +159,14 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## 运行顺序
+## 可以继续做的事
 
-```bash
-# 1. 下载、归一化、打乱并缓存数据；已有 data/mnist.npz 时会重新生成
-python preprocess.py
+- [ ] 加动量 / Adam，对比收敛速度
+- [ ] 加深网络（两个隐藏层），看准确率还能提多少
+- [ ] 加 dropout、L2 正则，观察过拟合
+- [ ] 换成卷积网络 CNN
+- [ ] 把 `nn.py` 改成支持任意层数的类，写一个 mini autograd
 
-# 2. 训练并保存 model.npz 与 training_history.npz
-python train.py
+## License
 
-# 3. 章节测试与梯度检查
-python test_ch5.py
-python test_ch6.py
-python check_ch7.py
-python check_gradient.py
-
-# 4. 加载已训练模型，可选一张测试图片查看预测和真实标签
-python play.py
-
-# 5. 读取已保存的历史和模型，绘制曲线及预测图
-python visualize.py
-```
-
-`play.py` 和 `visualize.py` 都不会重新训练。它们默认从脚本所在目录读取
-`data/mnist.npz`、`model.npz` 和 `training_history.npz`，因此在其他工作目录
-启动也可以正常工作。
-
-常用训练参数：
-
-```bash
-python train.py --epochs 5 --batch-size 64 --lr 0.1 --seed 42
-```
-
-用较小数据快速检查完整训练链路：
-
-```bash
-python train.py --epochs 1 --limit-train 512 --limit-test 128 \
-  --model smoke_model.npz --history smoke_history.npz
-```
-
-无窗口检查模型推理：
-
-```bash
-python play.py --non-interactive
-```
-
-将可视化结果写到其他目录且不打开窗口：
-
-```bash
-python visualize.py --output-dir output --no-show
-```
-
-## 文件说明
-
-| 文件 | 作用 |
-|---|---|
-| `nn.py` | 参数初始化、激活函数、交叉熵、前向和反向传播 |
-| `preprocess.py` | MNIST 下载、归一化、one-hot、固定种子切分和缓存 |
-| `train.py` | 从缓存训练、逐轮评估、原子保存模型与训练记录 |
-| `play.py` | 加载模型，从测试集随机抽取 9 张图片进行交互识别 |
-| `visualize.py` | 加载历史和模型，生成训练曲线与预测图 |
-| `test_ch5.py` | ReLU、Softmax、交叉熵单元测试 |
-| `test_ch6.py` | 参数初始化和前向传播单元测试 |
-| `check_ch7.py` | 反向传播张量维度检查 |
-| `check_gradient.py` | 用数值梯度核对解析梯度 |
-| `get_data.py` | 单独下载并检查原始 MNIST 数据的辅助脚本 |
-| `data/mnist.npz` | 预处理后的训练集和测试集缓存 |
-| `model.npz` | 训练得到的 `W1/b1/W2/b2` |
-| `training_history.npz` | 每轮的训练损失、测试损失和测试准确率 |
-| `实验日志.md` | 开发过程与实验结果记录 |
-| `learning-notes.md` | 学习过程中的问题与理解笔记 |
+[MIT](LICENSE) © 2026 Jiaodongyang
